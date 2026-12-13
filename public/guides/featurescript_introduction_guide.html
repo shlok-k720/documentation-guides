@@ -606,6 +606,7 @@ skSolve(sketch1);</code></pre></div>
 <tr><td><code>skPoint</code></td><td><code>position</code>: a Vector, for example <code>vector(0, 1) * inch</code></td><td><code>{ pointId }</code></td></tr>
 <tr><td><code>skLineSegment</code></td><td><code>start</code>: a Vector, <code>end</code>: a Vector; <code>construction</code>: optional boolean</td><td><code>{ startId, endId }</code></td></tr>
 <tr><td><code>skCircle</code></td><td><code>center</code>: a Vector, for example <code>vector(0, 0) * inch</code>; <code>radius</code>: a <code>ValueWithUnits</code>, for example <code>1 * inch</code>; <code>construction</code>: optional boolean</td><td><code>{ centerId }</code></td></tr>
+<tr><td><code>skEllipse</code></td><td><code>center</code>: a Vector, for example <code>vector(0, 0) * inch</code>; <code>majorRadius</code>: a <code>ValueWithUnits</code>, for example <code>2 * inch</code>; <code>minorRadius</code>: a <code>ValueWithUnits</code>, for example <code>1 * inch</code>; <code>majorAxis</code>: optional, a unitless 2D direction for the major axis; <code>construction</code>: optional boolean</td><td><code>{ centerId }</code></td></tr>
 <tr><td><code>skArc</code></td><td><code>start</code>, <code>mid</code>, <code>end</code>: three Vectors defining a three-point arc; <code>construction</code>: optional boolean</td><td><code>{ startId, endId }</code></td></tr>
 <tr><td><code>skRectangle</code></td><td><code>firstCorner</code>: a Vector, <code>secondCorner</code>: a Vector; <code>construction</code>: optional boolean</td><td>No return is listed in the FsDoc table as read.</td></tr>
 </tbody></table>
@@ -619,8 +620,22 @@ skLineSegment(sketch, prefix ~ "bottom", { "start" : pt(xl, -halfW), "end" : pt(
 // edge to the start of the next, so the loop is closed.
 skArc(sketch, prefix ~ "arcTR", { "start" : pt(halfL, yw), "mid" : pt(xl + d, yw + d), "end" : pt(xl, halfW) });</code></pre></div>
 <p>Each arc's <code>mid</code> point sits at 45 degrees, offset by <code>r * 0.70710678</code> from the corner, so the arc connects the end of one edge to the start of the next and the loop closes. If any point in the loop is wrong, the loop does not close, the sketch has no enclosed region, and the extrude that follows it finds nothing. That failure is silent until the extrude: the sketch solves fine, but <code>qSketchRegion</code> resolves to nothing.</p>
+<h2>An ellipse from its foci</h2>
+<p><code>skEllipse</code> wants the two radii, not the foci. If a problem gives you the foci instead, derive the radii first. Call half the distance between the foci <code>c</code>. The closest point on the edge to a focus is the near end of the major axis, so if that nearest distance is known, the semi-major radius <code>a</code> is <code>c</code> plus that distance. The semi-minor radius <code>b</code> then comes from <code>b = sqrt(a^2 - c^2)</code>.</p>
+<p>For example, with foci 15 cm apart and the nearest edge 6.5 cm from a focus: <code>c</code> is 7.5 cm, <code>a</code> is 7.5 + 6.5 = 14 cm, and <code>b</code> is sqrt(14^2 - 7.5^2), about 11.822 cm. In code, with the foci on the X axis:</p>
+<div class="code-shell"><div class="code-toolbar"><span class="code-lang">FEATURESCRIPT</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="language-featurescript">const zero = 0 * millimeter;
+const focalHalf = 75 * millimeter;               // c: half of 15 cm
+const majorRadius = focalHalf + 65 * millimeter; // a = c + 6.5 cm
+const minorRadius = sqrt(majorRadius ^ 2 - focalHalf ^ 2); // b
+skEllipse(sketch, "ellipse", {
+        "center" : pt(zero, zero),
+        "majorRadius" : majorRadius,
+        "minorRadius" : minorRadius,
+        "majorAxis" : vector(1, 0)
+    });</code></pre></div>
+<p>Two details are easy to get backwards. The <code>center</code> is a sketch point, so it goes through <code>pt()</code> like every other point. The <code>majorAxis</code> is a direction, not a point, so it is a plain unitless vector — <code>vector(1, 0)</code> puts the major axis along X, and no units belong on it. The FsDoc does not state which way the major axis points when <code>majorAxis</code> is omitted, so pass it whenever the orientation matters.</p>
 <h2>Other sketch functions</h2>
-<p>The rest of the sketch family, one line each: <code>skEllipse</code> and <code>skEllipticalArc</code> for ellipses and elliptical arcs; <code>skFitSpline</code> for a spline through points; <code>skBezier</code> for a Bézier curve; <code>skRegularPolygon</code> for a regular polygon, whose centre must satisfy <code>is2dPoint</code>; <code>skPolyline</code> for a polyline, with a <code>constrained</code> boolean, optional, default <code>false</code>; <code>skText</code> for sketch text; and <code>skImage</code> for a sketch image. The five in the table above are the working set, and the holder uses four of them — plus <code>skText</code>, for the engraved team number.</p>
+<p>The rest of the sketch family, one line each: <code>skEllipticalArc</code> for an elliptical arc; <code>skFitSpline</code> for a spline through points; <code>skBezier</code> for a Bézier curve; <code>skRegularPolygon</code> for a regular polygon, whose centre must satisfy <code>is2dPoint</code>; <code>skPolyline</code> for a polyline, with a <code>constrained</code> boolean, optional, default <code>false</code>; <code>skText</code> for sketch text; and <code>skImage</code> for a sketch image. The six in the table above are the working set, and the holder uses four of them — plus <code>skText</code>, for the engraved team number.</p>
 <div class="page-end"><span>Sketching</span><strong>Sketch geometry: lines, arcs, circles, rectangles</strong></div>
 </div></section>
     <section class="doc-page" id="sketch-points" data-title="Sketch points and the is2dPoint rule" data-summary="Why a sketch point needs length units on every component, and the pt() idiom."><div class="page-inner">
